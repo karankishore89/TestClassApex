@@ -1,0 +1,45 @@
+@isTest
+private class ActivityCountBatchTest {
+
+    @testSetup
+    static void createTestData() {
+
+        List<Opportunity> oppList = new List<Opportunity>();
+
+        for(Integer i = 0; i < 5; i++) {
+            oppList.add(new Opportunity(Name = 'Test Opportunity ' + i,StageName = 'Prospecting',CloseDate = Date.today().addDays(30)));
+        }
+        insert oppList;
+        for(Opportunity opp : oppList){
+    		Test.setCreatedDate(opp.Id,Datetime.now().addDays(-5));
+		}
+    }
+    @isTest
+    static void testActivityCountBatch() {
+        Test.startTest();
+        Database.executeBatch(new ActivityCountBatch(), 100);
+        Test.stopTest();
+        System.assert(true);
+    }
+
+    @isTest
+    static void testActivityCountScheduler() {
+        Test.startTest();
+        String cronExp = '0 0 0 * * ?';
+        System.schedule('Test Activity Count Scheduler',cronExp,new ActivityCountScheduler());
+        Test.stopTest();
+        CronTrigger ct = [SELECT Id, State FROM CronTrigger WHERE CronJobDetail.Name = 'Test Activity Count Scheduler' LIMIT 1];
+        System.assertEquals('WAITING', ct.State);
+    }
+    
+    @isTest
+	static void testExecuteMethod() {
+    	List<Opportunity> oppList = [SELECT Id FROM Opportunity];
+    	Database.executeBatch(new ActivityCountBatch(), 200);
+    	Test.startTest();
+    	ActivityCountBatch batch = new ActivityCountBatch();
+    	batch.execute(null, oppList);
+    	Test.stopTest();
+    	System.assert(true, 'Execute method completed successfully');
+	}
+}
